@@ -142,7 +142,7 @@
       <label class="scroll-toggle"><input id="edit-auto-permissions" type="checkbox"> Automatic permissions</label>
       <p class="hint">Before each deployment, writable folders and volumes are given to the user each service runs as. The activity log shows what was changed or skipped.</p>
       <label for="edit-script">Custom script</label><textarea id="edit-script" rows="6" placeholder="docker compose exec app npm run migrate&#10;docker compose restart worker"></textarea>
-      <p class="hint">Allowed, one per line: <code>docker compose exec &lt;service&gt; …</code>, <code>docker compose run --rm &lt;service&gt; …</code>, <code>docker compose restart [service]</code>, <code>echo</code>, <code>sleep</code>. Commands run inside the project's containers, not in Git Deploy. No pipes, redirects, variables or chaining.</p>
+      <p class="hint">Allowed, one per line: <code>docker compose exec &lt;service&gt; …</code>, <code>docker compose run --rm &lt;service&gt; …</code>, <code>docker compose restart [service]</code>, <code>node &lt;file&gt;.js [args]</code>, <code>npm ci</code>, <code>echo</code>, <code>sleep</code>. Compose commands run inside the project's containers; <code>node</code> and <code>npm ci</code> run in a throwaway Node container that sees only the repository. Nothing runs in Git Deploy. No pipes, redirects, variables or chaining.</p>
       <details class="advanced"><summary>Advanced: manual file owner</summary>
         <label for="edit-owner">File owner <span class="muted">(UID:GID, blank for none)</span></label><input id="edit-owner" autocomplete="off" pattern="\d{1,10}:\d{1,10}" placeholder="e.g. 1000:1000">
         <label for="edit-owner-paths">Writable folders <span class="muted">(comma-separated)</span></label><input id="edit-owner-paths" autocomplete="off" placeholder="e.g. data, storage/uploads">
@@ -185,6 +185,17 @@
       </div>
       <pre id="container-output-content"></pre>
     </div>
+  </dialog>
+  <dialog id="assistant-dialog" class="assistant-dialog">
+    <div class="dialog-head"><div><div class="eyebrow">ASK CLAUDE</div><h2>Debug with Claude</h2><p id="assistant-title"></p></div><button type="button" class="close" data-close="assistant-dialog" aria-label="Close">×</button></div>
+    <div id="assistant-messages" class="chat-messages" role="log" aria-live="polite"></div>
+    <p id="assistant-error" class="error" role="alert"></p>
+    <form id="assistant-form">
+      <label for="assistant-input">Your question</label>
+      <textarea id="assistant-input" rows="3" maxlength="8000" placeholder="e.g. Why does the container keep restarting after the last deploy?"></textarea>
+      <div class="chat-actions"><button id="assistant-new" type="button" class="secondary">New conversation</button><button id="assistant-send" type="submit" class="primary">Ask Claude</button></div>
+    </form>
+    <p class="hint">Claude reads this repository's activity log, container status and logs, Compose configuration and tracked files. Secret values are masked before anything is sent to the Anthropic API. Claude cannot change anything: its suggestions appear as buttons and run only when you confirm them. Ctrl+Enter sends.</p>
   </dialog>
   <dialog id="console-dialog" class="console-dialog">
     <div class="dialog-head"><div><div class="eyebrow">CONTAINER CONSOLE</div><h2>Shell</h2><p id="console-title"></p></div><button type="button" class="close" data-close="console-dialog" aria-label="Close">×</button></div>

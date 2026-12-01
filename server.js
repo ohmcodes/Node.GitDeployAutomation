@@ -4,11 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { exec } = require('./lib/commands');
 const { validUrl, validBranch, validTokenAuth } = require('./lib/validation');
-const { createRepositoryService } = require('./lib/repositories');
+const { createRepositoryService, childEnv } = require('./lib/repositories');
 const { createMetricsService } = require('./lib/metrics');
 const { createSessions } = require('./lib/sessions');
 const { createRouter } = require('./lib/router');
 const { createConsoles } = require('./lib/consoles');
+const { createAssistant } = require('./lib/assistant');
 const { send, body, optionalBody, createServer } = require('./lib/http');
 
 const root = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
@@ -20,10 +21,18 @@ const token = process.env.DEPLOY_TOKEN || '';
 const interval = Number(process.env.POLL_INTERVAL_SECONDS || 60);
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || '127.0.0.1';
+// Claude ("Ask Claude"). The key is taken out of process.env right away so no git, docker or
+// deployed-project process can ever inherit it.
+const anthropicKey = process.env.ANTHROPIC_API_KEY || '';
+const claudeModel = process.env.CLAUDE_MODEL || 'claude-opus-5-5';
+const claudeEffort = process.env.CLAUDE_EFFORT || 'high';
+for (const key of Object.keys(process.env)) if (/^ANTHROPIC_/i.test(key)) delete process.env[key];
 
 if (token.length < 16) throw new Error('DEPLOY_TOKEN must be at least 16 characters');
 if (!Number.isInteger(interval) || interval < 10) throw new Error('POLL_INTERVAL_SECONDS must be an integer of at least 10');
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535');
+if (!/^[a-z0-9][a-z0-9.-]{2,63}$/i.test(claudeModel)) throw new Error('CLAUDE_MODEL must be a Claude model ID such as claude-opus-5-5');
+if (!['low', 'medium', 'high', 'xhigh', 'max'].includes(claudeEffort)) throw new Error('CLAUDE_EFFORT must be low, medium, high, xhigh or max');
 fs.mkdirSync(reposDir, { recursive: true, mode: 0o700 });
 fs.mkdirSync(credentialsDir, { recursive: true, mode: 0o700 });
 let repos = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : [];
@@ -71,13 +80,16 @@ function stream(repo, text) {
 
 const { writeEnv, savePendingEnv, pendingEnvPath, credentialsPath, location, run, clone, pull, deploy, check, pageDomain, publishedPorts, dockerOutput, managedContainers } =
   createRepositoryService({ reposDir, credentialsDir, active, save, append, stream, exec });
-const { metrics } = createMetricsService({ getRepos: () => repos, location, exec });
+const { metrics } = createMetricsService({ getRepos: () => repos, location, exec, dataDir: root,
+  diskPaths: String(process.env.DISK_PATHS || '').split(',').map(item => item.trim()).filter(item => path.isAbsolute(item)) });
 
 const auth = createSessions({ root, token, send, body });
 const consoles = createConsoles({ auth, repos, append });
+const assistant = createAssistant({ repos, apiKey: anthropicKey, model: claudeModel, effort: claudeEffort,
+  services: { location, managedContainers, dockerOutput, exec, childEnv, credentialsPath } });
 const route = createRouter({ repos, getActivity: () => activity, active, credentialsDir, save, append, exec, writeEnv, savePendingEnv, pendingEnvPath,
   credentialsPath, location, run, clone, pull, deploy, pageDomain, publishedPorts, dockerOutput, managedContainers,
-  metrics, validUrl, validBranch, validTokenAuth, auth, send, body, optionalBody, consoles });
+  metrics, validUrl, validBranch, validTokenAuth, auth, send, body, optionalBody, consoles, assistant });
 const server = createServer(route);
 consoles.attach(server);
 

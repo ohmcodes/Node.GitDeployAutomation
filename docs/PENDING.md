@@ -11,6 +11,8 @@ Notes from the session that added container consoles, the Pull button, file owne
    docker compose exec <service> <command>
    docker compose run --rm <service> <command>
    docker compose restart [service...]
+   node <file.js> [args...]   (throwaway Node container, sees only the clone)
+   npm ci
    echo <text>
    sleep <1-300>
    ```

@@ -6,7 +6,13 @@
 - **Automatic permissions did nothing for hardened services** (`cap_drop: ALL`, as in CronDNS): the one-off `chown` container inherited the dropped capabilities, so even root could not change owners, and the app still failed with `EACCES` (for example on `/data/secrets.json`). The `chown` container now adds back only `CHOWN`, `FOWNER`, `DAC_OVERRIDE` and `DAC_READ_SEARCH` for that single command; the service itself is unchanged.
 - Writable bind mounts from host paths outside the repository are now named in the Activity log instead of being skipped silently.
 
+### Security
+- `ANTHROPIC_*` variables are removed from Git Deploy's environment at startup and from every child process environment, like `DEPLOY_TOKEN`.
+
 ### Added
+- **Disk usage and capacity** on System metrics: a Disk summary card and a Storage panel with used / free / total for the host disk holding the data folder (plus `DISK_PATHS`), and Docker storage from `docker system df` (images, containers, volumes, build cache, reclaimable), refreshed in the background every 5 minutes.
+- **`node <file>.js [args]` and `npm ci` in custom scripts**: run the repository's own Node scripts (for example `node scripts/build-sheets.js`) in a throwaway `node:22-alpine` container (`SCRIPT_NODE_IMAGE`) that sees only the clone at `/work`, with all capabilities dropped and `no-new-privileges`. The path must be a `.js`/`.mjs`/`.cjs` file inside the repository; `node -e`, absolute paths and `..` are rejected.
+- **Ask Claude** (optional, set `ANTHROPIC_API_KEY`): a chat panel on each repository card. Claude (default `claude-opus-5-5`, `CLAUDE_MODEL` / `CLAUDE_EFFORT`) investigates with read-only tools (activity log, containers, container logs, inspect summary, Compose configuration, tracked files) and suggests fixes as buttons: Redeploy, Pull, Restart/Start container, Set file owner. Suggestions run only through the existing endpoints and confirmations. Secret values are masked before anything is sent; starting a conversation asks for confirmation. Uses the Messages API with server-side refusal fallbacks. See `docs/CLAUDE-ASSISTANT.md`.
 - **Automatic permissions** (default on): before each deploy, writable mounts (named volumes, bind mounts inside the clone) of every non-root service are given to the user that service runs as, using one-off containers of that service. Manual File owner moved to Settings → Advanced.
 - **.env field** when adding a repository, saved as soon as the clone exists.
 - **Containers** button on the card itself, available even after a failed deploy.

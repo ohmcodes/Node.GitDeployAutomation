@@ -2,6 +2,7 @@
 
 import { createMetricsScreen } from './metrics.js';
 import { createContainerScreen } from './containers.js';
+import { createAssistantScreen } from './assistant.js';
 import { loadPreferences, savePreferences } from './preferences.js';
 
 const $ = selector => document.querySelector(selector);
@@ -23,6 +24,8 @@ let renderedAt = 0;
 let repoSnapshot = null;
 let actionAuthResolve = null;
 let loginMethod = null;
+// Whether "Ask Claude" is configured on the server (null = not asked yet this session).
+let assistantEnabled = null;
 const expandedRepos = new Set(preferences.expandedRepos);
 const openRepoMenus = new Set();
 const repoIcons = new Map();
@@ -417,7 +420,14 @@ function render() {
     const containersButton = action('Containers', 'secondary', () => openContainers(repo, name), busy || !cloned);
     containersButton.title = 'Manage containers: logs, restart, console. Available even after a failed deploy.';
     containersButton.dataset.repoAction = `${repo.id}:containers`;
-    buttons.append(pullButton, deployButton, containersButton, more);
+    buttons.append(pullButton, deployButton, containersButton);
+    if (assistantEnabled) {
+      const askButton = action('Ask Claude', 'secondary', () => openAssistant(repo, name), repo.status === 'awaiting-key');
+      askButton.title = 'Ask Claude to investigate this repository: activity log, containers, logs and configuration (secrets masked). Claude only suggests fixes; you confirm each one.';
+      askButton.dataset.repoAction = `${repo.id}:ask-claude`;
+      buttons.append(askButton);
+    }
+    buttons.append(more);
     details.append(info, buttons, repoLog(repo));
     card.append(header, details);
     list.append(card);
@@ -438,6 +448,12 @@ async function refresh(withActivity = true) {
   try {
     const result = await api('/api/repos');
     if (session !== currentSession) return;
+    if (assistantEnabled === null) {
+      assistantEnabled = false;
+      try { assistantEnabled = !!(await api('/api/assistant')).enabled; } catch { /* older server */ }
+      if (session !== currentSession) return;
+      repoSnapshot = null;
+    }
     // Log text changes every second during a deploy; keep it out of the snapshot so cards are
     // rebuilt only for real changes, and update the logs in place otherwise.
     const snapshot = JSON.stringify(result.map(({ log, ...rest }) => rest));
@@ -474,6 +490,48 @@ async function refresh(withActivity = true) {
 }
 
 const { openContainers } = createContainerScreen({ $, element, action, api, confirmWithAuthenticator, getSession: () => session });
+
+// Runs one of Claude's proposals through the same endpoints (and confirmations) as the
+// dashboard's own buttons. Resolves to true when it ran.
+async function runProposal(repo, proposal) {
+  const currentSession = session;
+  const confirmText = {
+    redeploy: `Redeploy ${repo.url} (suggested by Claude). Services may be recreated and repository scripts may run.`,
+    restart_container: `RESTART ${proposal.containerName} (suggested by Claude). The service may be interrupted.`,
+    set_file_owner: `Set the file owner of ${repo.url} to ${proposal.owner} for ${(proposal.paths || []).join(', ')} (suggested by Claude). It applies to every later deployment, including automatic ones.`
+  }[proposal.action];
+  let authCode;
+  if (confirmText) {
+    authCode = await confirmWithAuthenticator(confirmText);
+    if (!authCode || session !== currentSession) return false;
+  } else {
+    // Pull and Start need no authenticator code on the card either, but a suggestion from Claude
+    // still gets an explicit yes before it runs.
+    const what = proposal.action === 'pull' ? `Pull the latest commits for ${repo.url}` : `Start container ${proposal.containerName}`;
+    if (!window.confirm(`${what}?
+
+Suggested by Claude: ${proposal.reason}`) || session !== currentSession) return false;
+  }
+  if (proposal.action === 'redeploy' || proposal.action === 'pull') {
+    await api(`/api/repos/${repo.id}/${proposal.action === 'redeploy' ? 'deploy' : 'pull'}`, { method: 'POST', body: authCode ? { authCode } : undefined });
+    expandedRepos.add(repo.id);
+    preferences.expandedRepos = [...expandedRepos];
+    saveDisplay();
+    openLogNext.add(repo.id);
+  } else if (proposal.action === 'restart_container' || proposal.action === 'start_container') {
+    const command = proposal.action === 'restart_container' ? 'restart' : 'start';
+    await api(`/api/repos/${repo.id}/containers/${proposal.containerId}/${command}`, { method: 'POST', body: authCode ? { authCode } : undefined });
+  } else if (proposal.action === 'set_file_owner') {
+    await api(`/api/repos/${repo.id}`, { method: 'PATCH', body: { fileOwner: proposal.owner, fileOwnerPaths: proposal.paths, authCode } });
+  } else {
+    throw new Error('Unknown suggestion');
+  }
+  repoSnapshot = null;
+  void refresh();
+  return true;
+}
+
+const { openAssistant } = createAssistantScreen({ $, element, action, api, confirmWithAuthenticator, getSession: () => session, runProposal });
 const { renderRepoMetrics, refreshMetrics, resetMetrics } = createMetricsScreen({
   $, element, action, api, showPage, getRepos: () => repos, getToken: () => token, getSession: () => session,
   preferences, saveDisplay
@@ -529,6 +587,8 @@ $('#login-form').addEventListener('submit', async event => {
 function clearSession() {
   session++;
   token = '';
+  assistantEnabled = null;
+  if ($('#assistant-dialog').open) $('#assistant-dialog').close();
   openRepoMenus.clear();
   repoIcons.clear();
   sessionStorage.removeItem('deploySession');

@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { parseScript, scriptError } = require('../lib/safe-script');
+const { parseScript, scriptError, nodeContainerArgs } = require('../lib/safe-script');
 
 test('safe scripts parse into argument lists without a shell', () => {
   assert.deepEqual(parseScript(`
@@ -49,4 +49,25 @@ test('unsafe scripts are rejected with the offending line', () => {
   ];
   for (const script of rejected) assert.ok(scriptError(script), script);
   assert.match(scriptError('echo ok\nrm -rf /'), /^Script line 2:/);
+});
+
+test('node scripts run in a throwaway container that only sees the clone', () => {
+  const steps = parseScript(`npm ci
+node scripts/build-sheets.js
+node scripts/fetch-soundfonts.js
+node scripts/harvest/run.js --full`);
+  assert.deepEqual(steps.map(step => step.args), [
+    ['npm', 'ci'],
+    ['node', 'scripts/build-sheets.js'],
+    ['node', 'scripts/fetch-soundfonts.js'],
+    ['node', 'scripts/harvest/run.js', '--full']
+  ]);
+  const args = nodeContainerArgs(steps[1], '/srv/git-deploy/repos/abc', 'node:22-alpine');
+  assert.deepEqual(args.slice(0, 2), ['run', '--rm']);
+  assert.ok(args.includes('ALL') && args.includes('no-new-privileges'));
+  assert.ok(args.includes('/srv/git-deploy/repos/abc:/work'));
+  assert.deepEqual(args.slice(-3), ['node:22-alpine', 'node', 'scripts/build-sheets.js']);
+  for (const script of ['node', 'node -e "x"', 'node /etc/x.js', 'node ../x.js', 'node scripts/../../x.js', 'node .hidden/x.js', 'node scripts/x.sh', 'npm install', 'npm run build', 'npm ci --ignore-scripts=false']) {
+    assert.ok(scriptError(script), script);
+  }
 });

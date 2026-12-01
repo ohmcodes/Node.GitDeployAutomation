@@ -216,7 +216,13 @@ export function createMetricsScreen({ $, element, action, api, showPage, getRepo
     runtimeCard.append(element('span', 'summary-label', 'GIT DEPLOY PROCESS'), element('strong', '', `CPU ${percent(runtime.cpuPercent)}`), element('small', '', `${formatBytes(runtime.rss)} memory · ${Math.floor(runtime.uptime / 60)} min uptime`));
     const hostCard = action('', 'summary-card', () => showPage('metrics'));
     hostCard.append(element('span', 'summary-label', 'DOCKER HOST'), element('strong', '', host.error ? 'Unavailable' : `CPU ${percent(host.cpuPercent)}`), element('small', '', host.error || `${formatBytes(host.memoryUsed)} / ${formatBytes(host.memoryTotal)} memory`));
-    summary.append(runtimeCard, hostCard);
+    const disks = metricsData.disks || [];
+    const mainDisk = disks.find(disk => !disk.error);
+    const diskCard = action('', 'summary-card', () => showPage('metrics'));
+    diskCard.append(element('span', 'summary-label', 'DISK'),
+      element('strong', '', mainDisk ? `${percent(100 * mainDisk.used / mainDisk.total)} used` : 'Unavailable'),
+      element('small', '', mainDisk ? `${formatBytes(mainDisk.used)} / ${formatBytes(mainDisk.total)} · ${formatBytes(mainDisk.free)} free` : ((disks[0] && disks[0].error) || 'No disk data')));
+    summary.append(runtimeCard, hostCard, diskCard);
     if (focusedSummary >= 0) summary.querySelectorAll('.summary-card')[focusedSummary].focus();
 
     const grid = element('div', 'metric-grid');
@@ -233,7 +239,29 @@ export function createMetricsScreen({ $, element, action, api, showPage, getRepo
       hostPanel.append(metricBar('CPU', host.cpuPercent, percent(host.cpuPercent)), metricBar('Memory', memoryPercent, `${formatBytes(host.memoryUsed)} / ${formatBytes(host.memoryTotal)}${memoryPercent === null ? '' : ` · ${percent(memoryPercent)}`}`));
       hostPanel.append(graphGroup([['cpu', 'host-cpu', 'Host CPU', '%'], ['memory', 'host-memory', 'Host memory', '%']]));
     }
-    grid.append(processPanel, hostPanel);
+    const storagePanel = element('section', 'metric-panel storage-panel');
+    storagePanel.append(element('h2', '', 'Storage'), element('p', 'metric-note', 'Capacity of the disks Git Deploy can see. The data folder sits on the host disk that holds every clone.'));
+    if (!disks.length) storagePanel.append(element('p', 'metric-unavailable', 'No disk data.'));
+    for (const disk of disks) {
+      if (disk.error) {
+        storagePanel.append(element('p', 'metric-unavailable', `${disk.label}: ${disk.error}`));
+        continue;
+      }
+      const usedPercent = disk.total > 0 ? 100 * disk.used / disk.total : null;
+      storagePanel.append(metricBar(disk.label, usedPercent, `${formatBytes(disk.used)} / ${formatBytes(disk.total)} · ${formatBytes(disk.free)} free${usedPercent === null ? '' : ` · ${percent(usedPercent)}`}`));
+      storagePanel.lastChild.title = disk.path;
+    }
+    const docker = metricsData.dockerStorage || {};
+    storagePanel.append(element('h3', '', 'Docker storage'));
+    if (docker.pending) storagePanel.append(element('p', 'metric-note', 'Measuring… (docker system df, refreshed every 5 minutes)'));
+    else if (docker.error) storagePanel.append(element('p', 'metric-unavailable', docker.error));
+    else {
+      for (const item of docker.items) {
+        storagePanel.append(element('p', 'metric-detail-line', `${item.type}: ${item.size} (${item.count} total, ${item.active} active) · reclaimable ${item.reclaimable}`));
+      }
+      storagePanel.append(element('p', 'metric-note', `Measured ${new Date(docker.updated).toLocaleTimeString()}. Reclaimable space is what docker system prune could free.`));
+    }
+    grid.append(processPanel, hostPanel, storagePanel);
     detail.append(grid);
     const containerSection = element('section', 'container-section');
     containerSection.append(element('h2', '', 'Managed containers'), element('p', 'metric-note', 'Running containers reported by managed Compose projects. CPU is relative to one core and may exceed 100%.'));
