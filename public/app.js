@@ -394,7 +394,8 @@ function render() {
     });
     const extra = element('div', 'repo-more-list');
     extra.append(
-      action('Settings', 'secondary', () => { selected = repo; $('#settings-error').textContent = ''; $('#edit-script').value = repo.script; $('#edit-auto-permissions').checked = repo.autoPermissions !== false; $('#edit-owner').value = repo.fileOwner || ''; $('#edit-owner-paths').value = (repo.fileOwnerPaths || []).join(', '); $('#edit-username').value = ''; $('#edit-token').value = ''; $('#edit-token-fields').hidden = repo.authType !== 'token'; $('#settings-dialog').showModal(); }, busy),
+      action('Settings', 'secondary', () => { selected = repo; $('#settings-error').textContent = ''; $('#edit-script').value = repo.script; $('#edit-prescript').value = repo.preScript || ''; $('#edit-auto-permissions').checked = repo.autoPermissions !== false; $('#edit-owner').value = repo.fileOwner || ''; $('#edit-owner-paths').value = (repo.fileOwnerPaths || []).join(', '); $('#edit-username').value = ''; $('#edit-token').value = ''; $('#edit-token-fields').hidden = repo.authType !== 'token'; $('#settings-dialog').showModal(); }, busy),
+      action('Git console', 'secondary', () => openGitConsole(repo, name), busy || repo.status === 'awaiting-key' || repo.cloneFailed),
       action('.env', 'secondary', () => showEnv(repo, name), busy || repo.status === 'awaiting-key' || repo.cloneFailed),
       action(repo.watching ? 'Pause' : 'Watch', 'secondary', () => change(repo, 'PATCH', { watching: !repo.watching }), busy),
       ...(repo.authType === 'ssh' ? [action('SSH key', 'secondary', () => showKey(repo), busy)] : []),
@@ -602,7 +603,7 @@ function clearSession() {
   if ($('#page-dialog').open) $('#page-dialog').close();
   if ($('#containers-dialog').open) $('#containers-dialog').close();
   if ($('#action-auth-dialog').open) $('#action-auth-dialog').close();
-  for (const id of ['console-dialog', 'add-dialog', 'settings-dialog', 'key-dialog', 'delete-dialog']) {
+  for (const id of ['git-dialog', 'console-dialog', 'add-dialog', 'settings-dialog', 'key-dialog', 'delete-dialog']) {
     if ($(`#${id}`).open) $(`#${id}`).close();
   }
   $('#edit-token').value = '';
@@ -637,6 +638,45 @@ $('#action-auth-dialog').addEventListener('close', () => {
   if (resolve) resolve(code);
 });
 $('#add-open').addEventListener('click', () => { $('#add-error').textContent = ''; $('#add-dialog').showModal(); });
+// Git console: allowlisted git commands run in the clone (lib/safe-git.js). The server checks
+// them again; the presets only fill the text box so each command can be read before it runs.
+let gitRepo = null;
+function openGitConsole(repo, name) {
+  gitRepo = repo;
+  $('#git-title').textContent = name;
+  $('#git-error').textContent = '';
+  $('#git-commands').value = '';
+  $('#git-dialog').showModal();
+  $('#git-commands').focus();
+}
+document.querySelectorAll('[data-git-preset]').forEach(button => button.addEventListener('click', () => {
+  if (!gitRepo) return;
+  const remote = `origin/${gitRepo.branch}`;
+  $('#git-commands').value = {
+    status: 'git status\ngit log --oneline --graph --decorate -n 15',
+    merge: `git fetch origin\ngit merge --no-ff ${remote}`,
+    rebase: `git fetch origin\ngit rebase --autostash ${remote}`,
+    abort: 'git merge --abort\ngit rebase --abort',
+    reset: `git fetch origin\ngit reset --hard ${remote}\ngit clean -fd`
+  }[button.dataset.gitPreset];
+}));
+$('#git-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const repo = gitRepo;
+  const commands = $('#git-commands').value;
+  if (!repo || !commands.trim()) return;
+  const currentSession = session;
+  const authCode = await confirmWithAuthenticator(`Run these git commands in ${repo.url}'s clone:\n${commands.trim()}`);
+  if (!authCode || session !== currentSession) return;
+  try {
+    await api(`/api/repos/${repo.id}/git`, { method: 'POST', body: { commands, authCode } });
+    $('#git-dialog').close();
+    openLogNext.add(repo.id);
+    void refresh();
+  } catch (error) {
+    $('#git-error').textContent = error.message;
+  }
+});
 document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.close).close()));
 $('#env-dialog').addEventListener('close', () => {
   envRequest++;
@@ -767,15 +807,15 @@ $('#settings-form').addEventListener('submit', async event => {
     $('#settings-error').textContent = 'Enter both the username and token to rotate credentials.';
     return;
   }
-  const settings = { autoPermissions: $('#edit-auto-permissions').checked, script: $('#edit-script').value, fileOwner: $('#edit-owner').value.trim(), fileOwnerPaths: ownerPaths($('#edit-owner-paths').value) };
+  const settings = { autoPermissions: $('#edit-auto-permissions').checked, script: $('#edit-script').value, preScript: $('#edit-prescript').value, fileOwner: $('#edit-owner').value.trim(), fileOwnerPaths: ownerPaths($('#edit-owner-paths').value) };
   const repo = selected;
   const ownerChanged = settings.fileOwner !== (repo.fileOwner || '') || settings.fileOwnerPaths.join(',') !== (repo.fileOwnerPaths || []).join(',');
-  const scriptChanged = settings.script !== (repo.script || '');
+  const scriptChanged = settings.script !== (repo.script || '') || settings.preScript !== (repo.preScript || '');
   const autoChanged = settings.autoPermissions !== (repo.autoPermissions !== false);
   if (ownerChanged || scriptChanged || autoChanged) {
     const currentSession = session;
     $('#settings-dialog').close();
-    const what = [scriptChanged && 'the custom script', (ownerChanged || autoChanged) && 'permissions'].filter(Boolean).join(' and ');
+    const what = [scriptChanged && 'the custom scripts', (ownerChanged || autoChanged) && 'permissions'].filter(Boolean).join(' and ');
     const authCode = await confirmWithAuthenticator(`Change ${what} for ${repo.url}. It applies to every later deployment, including automatic ones.`);
     if (!authCode || session !== currentSession) return;
     settings.authCode = authCode;

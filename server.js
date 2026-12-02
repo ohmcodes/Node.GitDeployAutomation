@@ -78,7 +78,7 @@ function stream(repo, text) {
   }, 1000);
 }
 
-const { writeEnv, savePendingEnv, pendingEnvPath, credentialsPath, location, run, clone, pull, deploy, check, pageDomain, publishedPorts, dockerOutput, managedContainers } =
+const { writeEnv, savePendingEnv, pendingEnvPath, credentialsPath, location, run, clone, pull, gitConsole, deploy, check, pageDomain, publishedPorts, dockerOutput, managedContainers } =
   createRepositoryService({ reposDir, credentialsDir, active, save, append, stream, exec });
 const { metrics } = createMetricsService({ getRepos: () => repos, location, exec, dataDir: root,
   diskPaths: String(process.env.DISK_PATHS || '').split(',').map(item => item.trim()).filter(item => path.isAbsolute(item)) });
@@ -88,7 +88,7 @@ const consoles = createConsoles({ auth, repos, append });
 const assistant = createAssistant({ repos, apiKey: anthropicKey, model: claudeModel, effort: claudeEffort,
   services: { location, managedContainers, dockerOutput, exec, childEnv, credentialsPath } });
 const route = createRouter({ repos, getActivity: () => activity, active, credentialsDir, save, append, exec, writeEnv, savePendingEnv, pendingEnvPath,
-  credentialsPath, location, run, clone, pull, deploy, pageDomain, publishedPorts, dockerOutput, managedContainers,
+  credentialsPath, location, run, clone, pull, gitConsole, deploy, pageDomain, publishedPorts, dockerOutput, managedContainers,
   metrics, validUrl, validBranch, validTokenAuth, auth, send, body, optionalBody, consoles, assistant });
 const server = createServer(route);
 consoles.attach(server);

@@ -141,7 +141,9 @@
       <div class="dialog-head"><div><div class="eyebrow">PROJECT SETTINGS</div><h2>Settings</h2><p>Applied on every later deployment, including automatic ones.</p></div><button type="button" class="close" data-close="settings-dialog" aria-label="Close">×</button></div>
       <label class="scroll-toggle"><input id="edit-auto-permissions" type="checkbox"> Automatic permissions</label>
       <p class="hint">Before each deployment, writable folders and volumes are given to the user each service runs as. The activity log shows what was changed or skipped.</p>
-      <label for="edit-script">Custom script</label><textarea id="edit-script" rows="6" placeholder="docker compose exec app npm run migrate&#10;docker compose restart worker"></textarea>
+      <label for="edit-prescript">Pre-deploy script <span class="muted">(after the pull, before Compose builds)</span></label><textarea id="edit-prescript" rows="3" placeholder="npm ci&#10;node scripts/build-sheets.js"></textarea>
+      <p class="hint">Same rules as the custom script. Use it to generate files the image build needs. <code>node</code> and <code>npm ci</code> work here; <code>docker compose exec</code> needs running containers, so it fails on a first deploy.</p>
+      <label for="edit-script">Custom script <span class="muted">(after Compose starts)</span></label><textarea id="edit-script" rows="6" placeholder="docker compose exec app npm run migrate&#10;docker compose restart worker"></textarea>
       <p class="hint">Allowed, one per line: <code>docker compose exec &lt;service&gt; …</code>, <code>docker compose run --rm &lt;service&gt; …</code>, <code>docker compose restart [service]</code>, <code>node &lt;file&gt;.js [args]</code>, <code>npm ci</code>, <code>echo</code>, <code>sleep</code>. Compose commands run inside the project's containers; <code>node</code> and <code>npm ci</code> run in a throwaway Node container that sees only the repository. Nothing runs in Git Deploy. No pipes, redirects, variables or chaining.</p>
       <details class="advanced"><summary>Advanced: manual file owner</summary>
         <label for="edit-owner">File owner <span class="muted">(UID:GID, blank for none)</span></label><input id="edit-owner" autocomplete="off" pattern="\d{1,10}:\d{1,10}" placeholder="e.g. 1000:1000">
@@ -185,6 +187,23 @@
       </div>
       <pre id="container-output-content"></pre>
     </div>
+  </dialog>
+  <dialog id="git-dialog" class="assistant-dialog">
+    <form id="git-form">
+      <div class="dialog-head"><div><div class="eyebrow">GIT CONSOLE</div><h2>Git commands</h2><p id="git-title"></p></div><button type="button" class="close" data-close="git-dialog" aria-label="Close">×</button></div>
+      <div class="chat-actions" id="git-presets">
+        <button type="button" class="secondary" data-git-preset="status">Status</button>
+        <button type="button" class="secondary" data-git-preset="merge">Merge (--no-ff)</button>
+        <button type="button" class="secondary" data-git-preset="rebase">Rebase</button>
+        <button type="button" class="secondary" data-git-preset="abort">Abort merge/rebase</button>
+        <button type="button" class="secondary" data-git-preset="reset">Clean &amp; re-pull</button>
+      </div>
+      <label for="git-commands">Commands <span class="muted">(one per line)</span></label>
+      <textarea id="git-commands" rows="6" spellcheck="false" placeholder="git fetch origin&#10;git merge --no-ff origin/main"></textarea>
+      <p id="git-error" class="error" role="alert"></p>
+      <button id="git-run" type="submit" class="primary">Run</button>
+      <p class="hint">Runs in this repository's clone, not in a shell, and stops at the first failure. Output appears in the card's Activity log. Allowed: status, log, diff, fetch, pull, merge, rebase, reset, clean (-f, -d, -n), stash, cherry-pick --abort, revert --abort. <strong>Clean &amp; re-pull</strong> discards local changes and local commits; ignored files such as <code>.env</code> are kept.</p>
+    </form>
   </dialog>
   <dialog id="assistant-dialog" class="assistant-dialog">
     <div class="dialog-head"><div><div class="eyebrow">ASK CLAUDE</div><h2>Debug with Claude</h2><p id="assistant-title"></p></div><button type="button" class="close" data-close="assistant-dialog" aria-label="Close">×</button></div>

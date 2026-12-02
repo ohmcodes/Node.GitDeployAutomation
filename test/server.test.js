@@ -150,9 +150,9 @@ test('authenticated clone, deployment, persistence, watcher and settings', { tim
   }
   t.after(async () => { await stop(); fs.rmSync(dir, { recursive: true, force: true }); });
   async function request(url, method = 'GET', body, authenticated = true, actionCode = 'auto') {
-    const protectedAction = (method === 'POST' && (/\/deploy$/.test(url) || /\/containers\/[a-f0-9]+\/(stop|kill|restart|pause)$/i.test(url))) ||
+    const protectedAction = (method === 'POST' && (/\/(deploy|git)$/.test(url) || /\/containers\/[a-f0-9]+\/(stop|kill|restart|pause)$/i.test(url))) ||
       (method === 'DELETE' && /^\/api\/repos\/[0-9a-f-]+$/i.test(url)) ||
-      (method === 'PATCH' && body && ['script', 'fileOwner', 'fileOwnerPaths'].some(key => body[key] !== undefined));
+      (method === 'PATCH' && body && ['script', 'preScript', 'fileOwner', 'fileOwnerPaths'].some(key => body[key] !== undefined));
     if (protectedAction && authenticated) {
       if (actionCode === 'auto') {
         writeAuth(dataDir, { ...readAuth(dataDir), lastCounter: -1 });
@@ -206,7 +206,7 @@ test('authenticated clone, deployment, persistence, watcher and settings', { tim
   const unsafe = await request('/api/repos', 'POST', { url: 'https://example.com/repo.git', branch: 'main', script: 'curl evil | sh' });
   assert.equal(unsafe.status, 400);
   assert.match((await unsafe.json()).error, /Script line 1/);
-  const added = await request('/api/repos', 'POST', { url: 'https://example.com/repo.git', branch: 'main', script: 'echo custom-step\nnode scripts/build.js' });
+  const added = await request('/api/repos', 'POST', { url: 'https://example.com/repo.git', branch: 'main', script: 'echo custom-step\nnode scripts/build.js', preScript: 'echo pre-step' });
   assert.equal(added.status, 202);
   const { id } = await added.json();
   await waitFor(async () => (await current(id)).status === 'ready');
@@ -257,6 +257,13 @@ test('authenticated clone, deployment, persistence, watcher and settings', { tim
   assert.match(repo.log, /docker compose ps/);
   assert.match(repo.log, /docker compose logs --tail=100/);
   assert.match(repo.log, /custom-step/);
+  assert.ok(repo.log.indexOf('pre-step') > repo.log.indexOf('git pull') && repo.log.indexOf('pre-step') < repo.log.indexOf('docker compose up -d --build'), 'pre-deploy script runs after the pull and before Compose');
+  assert.equal((await request(`/api/repos/${id}/git`, 'POST', { commands: 'git -c core.sshCommand=evil fetch' })).status, 400);
+  assert.equal((await request(`/api/repos/${id}/git`, 'POST', { commands: 'git status' }, true, '000000')).status, 403);
+  assert.equal((await request(`/api/repos/${id}/git`, 'POST', { commands: 'git status' })).status, 202);
+  repo = await waitFor(async () => { const item = await current(id); return item.status === 'deployed' && item.log.includes('Git console') && item; });
+  assert.match(repo.log, /\$ git -c core\.hooksPath=\S+ -c core\.editor=true .* status\n/);
+  assert.equal(repo.message, '', 'a git console command does not mark the repository as failed');
   assert.match(repo.log, /docker run --rm .*--cap-drop ALL .*:\/work -w \/work .*node:22-alpine node scripts\/build\.js/);
   assert.doesNotMatch(JSON.stringify(repo), /test-secret-123/);
   assert.doesNotMatch(JSON.stringify(await (await request('/api/activity')).json()), /test-secret-123/);

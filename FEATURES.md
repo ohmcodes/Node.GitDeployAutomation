@@ -4,7 +4,8 @@ A short index of what Git Deploy does. Details live in [README.md](README.md) an
 
 ## Repositories and deployment
 - Clone HTTPS (managed token) or `ssh://` (generated deploy key) repositories on any branch.
-- Deploy: `git pull --ff-only`, `docker compose up -d --build` (Redeploy adds `--force-recreate`), optional safe custom script (Compose exec/run/restart, or `node <file>` / `npm ci` in a throwaway Node container), then `compose ps` and `logs`.
+- Git console: allowlisted git commands (merge --no-ff, rebase, reset, clean, stash...) in the clone, plus a one-click Clean & re-pull.
+- Deploy: `git pull --ff-only`, optional pre-deploy script, `docker compose up -d --build` (Redeploy adds `--force-recreate`), optional safe custom script (Compose exec/run/restart, or `node <file>` / `npm ci` in a throwaway Node container), then `compose ps` and `logs`.
 - **Pull** without rebuilding; a watcher polls deployed repositories and deploys fast-forward changes.
 - Per-repository `.env` editor (also pasted when adding a repository).
 - Live, collapsible **Activity** log per card, plus a centralized activity feed.
