@@ -9,6 +9,7 @@ A short index of what Git Deploy does. Details live in [README.md](README.md) an
 - **Pull** without rebuilding; a watcher polls deployed repositories and deploys fast-forward changes.
 - Per-repository `.env` editor (also pasted when adding a repository).
 - Live, collapsible **Activity** log per card, plus a centralized activity feed.
+- Optional per-repository **Remove old images after deploy** (Settings) frees the previous build's untagged images after each successful deploy.
 - Remove a repository, optionally with Compose services and locally built images.
 
 ## Permissions for deployed containers
@@ -18,8 +19,8 @@ A short index of what Git Deploy does. Details live in [README.md](README.md) an
 ## Containers
 - Containers panel: status, logs, inspect, processes, start/stop/kill/restart/pause/resume.
 - In-browser **Console** and **Root console** (bash or sh).
-- Per-container and host metrics with graphs.
-- **Images** page: list all Docker images, see which are unused, and remove selected ones (confirmation required; images used by containers are protected).
+- Per-container and host metrics with graphs. A **Metrics On/Off** switch (per browser) stops all metrics requests; metrics commands time out after 10 s and overlapping requests share one collection, so a slow Docker daemon cannot pile up processes.
+- **Images** page: list all Docker images, see which are unused, and remove selected ones (confirmation required; images used by containers are protected), filter by All / Unused / In use / Untagged, and clear unused Docker build cache with one button.
 - Disk usage and capacity (data folder's host disk, `DISK_PATHS`) and Docker storage from `docker system df`.
 
 ## Ask Claude
