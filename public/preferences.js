@@ -20,6 +20,7 @@ export function loadPreferences() {
     repoColumns: column(saved.repoColumns),
     containerColumns: column(saved.containerColumns),
     graphColumns: column(saved.graphColumns),
+    metricsEnabled: saved.metricsEnabled !== false,
     filter: ['all', 'watching', 'deployed', 'error'].includes(saved.filter) ? saved.filter : 'all',
     accent: ['default', 'blue', 'purple', 'orange', 'pink'].includes(saved.accent) ? saved.accent : 'default'
   };

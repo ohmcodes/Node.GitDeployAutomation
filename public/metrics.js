@@ -9,6 +9,20 @@ export function createMetricsScreen({ $, element, action, api, showPage, getRepo
   let containerColumns = preferences.containerColumns;
   let graphColumns = preferences.graphColumns;
 
+  const metricsToggle = $('#metrics-toggle');
+  function updateMetricsToggle() {
+    metricsToggle.textContent = preferences.metricsEnabled ? 'On' : 'Off';
+    metricsToggle.setAttribute('aria-pressed', String(preferences.metricsEnabled));
+  }
+  updateMetricsToggle();
+  metricsToggle.addEventListener('click', () => {
+    preferences.metricsEnabled = !preferences.metricsEnabled;
+    saveDisplay();
+    updateMetricsToggle();
+    if (preferences.metricsEnabled) refreshMetrics();
+    else resetMetrics();
+  });
+
   document.querySelectorAll('[data-graph-metric]').forEach(button => {
     button.setAttribute('aria-pressed', String(visibleGraphs.has(button.dataset.graphMetric)));
     button.addEventListener('click', () => {
@@ -177,6 +191,10 @@ export function createMetricsScreen({ $, element, action, api, showPage, getRepo
   function renderRepoMetrics() {
     document.querySelectorAll('.repo-metrics').forEach(node => {
       node.replaceChildren();
+      if (!preferences.metricsEnabled) {
+        node.textContent = 'Metrics are turned off.';
+        return;
+      }
       if (metricsError) {
         node.textContent = `Metrics unavailable: ${metricsError}`;
         return;
@@ -204,6 +222,13 @@ export function createMetricsScreen({ $, element, action, api, showPage, getRepo
     const focusedContainer = detail.contains(document.activeElement) && document.activeElement.dataset.containerToggle;
     summary.replaceChildren();
     detail.replaceChildren();
+    if (!preferences.metricsEnabled) {
+      const message = 'Metrics are turned off. Turn them on with the Metrics switch on the System metrics page.';
+      summary.textContent = message;
+      detail.textContent = message;
+      renderRepoMetrics();
+      return;
+    }
     if (metricsError || !metricsData) {
       const message = metricsError ? `Metrics unavailable: ${metricsError}` : 'Loading metrics…';
       summary.textContent = message;
@@ -326,7 +351,7 @@ export function createMetricsScreen({ $, element, action, api, showPage, getRepo
   }
 
   async function refreshMetrics() {
-    if (!getToken() || metricsRefreshing) return;
+    if (!getToken() || metricsRefreshing || !preferences.metricsEnabled) return;
     metricsRefreshing = true;
     const currentSession = getSession();
     try {

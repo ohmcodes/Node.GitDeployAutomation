@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- **`pthread_create failed: Resource temporarily unavailable` on container metrics (and Git failures)**: metrics ran `docker compose ps`/`docker stats` with a 15-minute timeout and no sharing between requests, so a slow Docker daemon let processes pile up until the container hit its thread/process limit. Metrics commands now time out after 10 s, concurrent requests share one in-flight collection, and the Compose service runs with `init: true` so exited children are reaped.
 - **Automatic permissions did nothing for hardened services** (`cap_drop: ALL`, as in CronDNS): the one-off `chown` container inherited the dropped capabilities, so even root could not change owners, and the app still failed with `EACCES` (for example on `/data/secrets.json`). The `chown` container now adds back only `CHOWN`, `FOWNER`, `DAC_OVERRIDE` and `DAC_READ_SEARCH` for that single command; the service itself is unchanged.
 - Writable bind mounts from host paths outside the repository are now named in the Activity log instead of being skipped silently.
 
@@ -10,6 +11,7 @@
 - `ANTHROPIC_*` variables are removed from Git Deploy's environment at startup and from every child process environment, like `DEPLOY_TOKEN`.
 
 ### Added
+- **Metrics on/off switch** on the System metrics page (saved per browser); when off, no metrics requests are made.
 - **Git console** (More actions → Git console): run allowlisted git commands in a repository's clone when a pull is stuck, with presets for Status, Merge (`--no-ff`), Rebase, Abort and **Clean & re-pull** (`fetch`, `reset --hard origin/<branch>`, `clean -fd`). Allowed: status, log, diff, fetch, pull, merge, rebase, reset, clean (`-f -d -n`, never `-x`, which would delete `.env`), stash, `cherry-pick --abort`, `revert --abort`. No shell; hooks, editors and pagers are disabled; needs the usual confirmation; output goes to the Activity log. See `lib/safe-git.js`.
 - **Pre-deploy script** (Settings): same safe commands as the custom script, run after the pull and before `docker compose up --build`. Use `npm ci` and `node scripts/...` to generate files the image build needs. The existing custom script still runs after Compose starts.
 - **Disk usage and capacity** on System metrics: a Disk summary card and a Storage panel with used / free / total for the host disk holding the data folder (plus `DISK_PATHS`), and Docker storage from `docker system df` (images, containers, volumes, build cache, reclaimable), refreshed in the background every 5 minutes.

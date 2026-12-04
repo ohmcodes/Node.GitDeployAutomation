@@ -59,6 +59,10 @@
         <section id="metrics-page" hidden>
           <div class="eyebrow">RESOURCE MONITOR</div><h1>System metrics<span>.</span></h1>
           <p class="page-description">Current snapshots and recent browser-session graphs for the Git Deploy process, Docker host, and managed containers. Not persistent history or health monitoring.</p>
+          <div class="display-controls" role="group" aria-label="Metrics collection">
+            <span>Metrics</span>
+            <button type="button" class="secondary" id="metrics-toggle" aria-pressed="true">On</button>
+          </div>
           <div class="display-controls" role="group" aria-label="Visible graph metrics">
             <span>Graphs</span>
             <button type="button" class="secondary" data-graph-metric="cpu" aria-pressed="true">CPU</button>

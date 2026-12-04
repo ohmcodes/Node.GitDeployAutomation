@@ -5,6 +5,7 @@ services:
       dockerfile: Dockerfile
     container_name: gitdeploy
     restart: unless-stopped
+    init: true
     ports:
       - "3014:3014"
     env_file:
