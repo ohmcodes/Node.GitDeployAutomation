@@ -14,7 +14,6 @@ export function createImagesScreen({ $, element, action, api, confirmWithAuthent
   async function refreshImages() {
     const requestId = ++request;
     const session = getSession();
-    if (!session) return;
     setStatus('Loading images…');
     try {
       const list = await api('/api/images');
