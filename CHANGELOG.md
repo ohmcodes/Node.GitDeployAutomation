@@ -11,6 +11,7 @@
 - `ANTHROPIC_*` variables are removed from Git Deploy's environment at startup and from every child process environment, like `DEPLOY_TOKEN`.
 
 ### Added
+- **`git lfs pull`** in the Git console (and `git-lfs` in the Docker image), so repositories that store assets in Git LFS can download them.
 - **Metrics on/off switch** on the System metrics page (saved per browser); when off, no metrics requests are made.
 - **Git console** (More actions → Git console): run allowlisted git commands in a repository's clone when a pull is stuck, with presets for Status, Merge (`--no-ff`), Rebase, Abort and **Clean & re-pull** (`fetch`, `reset --hard origin/<branch>`, `clean -fd`). Allowed: status, log, diff, fetch, pull, merge, rebase, reset, clean (`-f -d -n`, never `-x`, which would delete `.env`), stash, `cherry-pick --abort`, `revert --abort`. No shell; hooks, editors and pagers are disabled; needs the usual confirmation; output goes to the Activity log. See `lib/safe-git.js`.
 - **Pre-deploy script** (Settings): same safe commands as the custom script, run after the pull and before `docker compose up --build`. Use `npm ci` and `node scripts/...` to generate files the image build needs. The existing custom script still runs after Compose starts.

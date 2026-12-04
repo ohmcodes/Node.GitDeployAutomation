@@ -1,5 +1,5 @@
 FROM node:lts-alpine
-RUN apk add --no-cache git openssh-client docker-cli docker-cli-compose
+RUN apk add --no-cache git git-lfs openssh-client docker-cli docker-cli-compose
 WORKDIR /usr/src/app
 
 ENV NODE_ENV=production \
