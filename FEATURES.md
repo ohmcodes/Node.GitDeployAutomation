@@ -19,6 +19,7 @@ A short index of what Git Deploy does. Details live in [README.md](README.md) an
 - Containers panel: status, logs, inspect, processes, start/stop/kill/restart/pause/resume.
 - In-browser **Console** and **Root console** (bash or sh).
 - Per-container and host metrics with graphs.
+- **Images** page: list all Docker images, see which are unused, and remove selected ones (confirmation required; images used by containers are protected).
 - Disk usage and capacity (data folder's host disk, `DISK_PATHS`) and Docker storage from `docker system df`.
 
 ## Ask Claude

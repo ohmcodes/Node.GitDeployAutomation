@@ -1,6 +1,7 @@
 'use strict';
 
 import { createMetricsScreen } from './metrics.js';
+import { createImagesScreen } from './images.js';
 import { createContainerScreen } from './containers.js';
 import { createAssistantScreen } from './assistant.js';
 import { loadPreferences, savePreferences } from './preferences.js';
@@ -538,6 +539,8 @@ const { renderRepoMetrics, refreshMetrics, resetMetrics } = createMetricsScreen(
   preferences, saveDisplay
 });
 
+const { refreshImages, resetImages } = createImagesScreen({ $, element, action, api, confirmWithAuthenticator, getSession: () => session });
+
 async function loadLoginMode() {
   const submit = $('#login-form button[type=submit]');
   submit.disabled = true;
@@ -596,6 +599,7 @@ function clearSession() {
   repos = [];
   repoSnapshot = null;
   resetMetrics();
+  resetImages();
   $('#feed-content').textContent = 'No activity yet.';
   logViews.clear();
   openLogNext.clear();
@@ -708,10 +712,11 @@ $('#env-form').addEventListener('submit', async event => {
 });
 function showPage(nextPage) {
   page = nextPage;
-  $('#current-page').textContent = { dashboard: 'REPOSITORIES', metrics: 'SYSTEM METRICS', activity: 'ACTIVITY FEED', help: 'DEVELOPER GUIDE' }[page];
+  $('#current-page').textContent = { dashboard: 'REPOSITORIES', metrics: 'SYSTEM METRICS', images: 'IMAGES', activity: 'ACTIVITY FEED', help: 'DEVELOPER GUIDE' }[page];
   document.querySelectorAll('.nav').forEach(button => button.classList.toggle('active', button.dataset.page === page));
-  for (const name of ['dashboard', 'metrics', 'activity', 'help']) $(`#${name}-page`).hidden = page !== name;
+  for (const name of ['dashboard', 'metrics', 'images', 'activity', 'help']) $(`#${name}-page`).hidden = page !== name;
   if (page === 'activity') refresh();
+  if (page === 'images') void refreshImages();
 }
 document.querySelectorAll('.nav').forEach(button => button.addEventListener('click', () => showPage(button.dataset.page)));
 document.querySelectorAll('[data-open-metrics]').forEach(button => button.addEventListener('click', () => showPage('metrics')));

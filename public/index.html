@@ -17,6 +17,7 @@
       <nav aria-label="Workspace pages">
         <button class="nav active" data-page="dashboard"><span>▦</span> Repositories</button>
         <button class="nav" data-page="metrics"><span>▥</span> System metrics</button>
+        <button class="nav" data-page="images"><span>◫</span> Images</button>
         <button class="nav" data-page="activity"><span>≡</span> Activity feed</button>
         <button class="nav" data-page="help"><span>?</span> Developer guide</button>
       </nav>
@@ -84,6 +85,30 @@
           </div>
           <div id="metrics-detail" aria-live="polite">Loading metrics…</div>
         </section>
+        <section id="images-page" hidden>
+          <div class="eyebrow">DOCKER HOST</div><h1>Images<span>.</span></h1>
+          <p class="page-description">Every image on the Docker host. Select unused ones to free disk space. Images used by any container, running or stopped, cannot be removed here.</p>
+          <div class="display-controls" role="group" aria-label="Image filter">
+            <span>Show</span>
+            <button type="button" class="secondary" data-image-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="secondary" data-image-filter="unused" aria-pressed="false">Unused</button>
+            <button type="button" class="secondary" data-image-filter="used" aria-pressed="false">In use</button>
+            <button type="button" class="secondary" data-image-filter="dangling" aria-pressed="false">Untagged</button>
+          </div>
+          <div class="actions images-actions">
+            <button type="button" class="secondary" id="images-refresh">Refresh</button>
+            <button type="button" class="secondary" id="images-select-unused">Select unused</button>
+            <button type="button" class="secondary" id="images-select-none">Clear selection</button>
+            <button type="button" class="danger" id="images-remove" disabled>Remove selected</button>
+          </div>
+          <p id="images-summary" class="hint"></p>
+          <p id="images-status" class="hint" role="status"></p>
+          <div class="inspection-table-wrap"><table class="inspection-table images-table">
+            <thead><tr><th scope="col"></th><th scope="col">Image</th><th scope="col">State</th><th scope="col">Used by</th><th scope="col">Size</th><th scope="col">Created</th></tr></thead>
+            <tbody id="images-body"></tbody>
+          </table></div>
+          <p class="hint">Removal asks for confirmation and runs <code>docker image rm</code> without <code>--force</code>. Shared layers stay while another image uses them. Compose rebuilds removed images on the next deploy.</p>
+        </section>
         <section id="activity-page" hidden><div class="section-title"><div><h1>Activity feed<span>.</span></h1><p>Recent output from all repositories. Logs may contain secrets.</p></div></div><label class="scroll-toggle"><input id="feed-autoscroll" type="checkbox" checked> Auto-scroll to latest</label><pre id="feed-content">No activity yet.</pre></section>
         <section id="help-page" class="guide" hidden>
           <div class="eyebrow">DEVELOPER GUIDE</div><h1>How to deploy<span>.</span></h1>
@@ -93,6 +118,7 @@
           <h2>Custom scripts</h2><p>Scripts run after Compose starts, one safe command per line: <code>docker compose exec &lt;service&gt; &lt;command&gt;</code>, <code>docker compose run --rm &lt;service&gt; &lt;command&gt;</code>, <code>docker compose restart [service]</code>, <code>echo</code> and <code>sleep</code>. They run inside your project's containers, never in Git Deploy, and without a shell, so pipes, redirects, variables and <code>&amp;&amp;</code> are rejected. Put complex steps in a script file inside your image and call it with exec.</p>
           <h2>Write permissions</h2><p><strong>Automatic permissions</strong> (on by default) gives each service's volumes and bind-mounted folders to the user that service runs as, before every deployment, so apps that run as non-root can write data, config and secrets. Check the Activity log for what changed or was skipped. A folder that exists only inside the image must be prepared in its Dockerfile.</p>
           <h2>Container consoles</h2><p>In <strong>Containers</strong>, <strong>Console</strong> opens bash (or sh) in a running container; <strong>Root console</strong> opens it as root. Each asks for confirmation. Changes are lost when the container is recreated.</p>
+          <h2>Cleaning up images</h2><p><strong>Images</strong> lists every Docker image on the host. Use <strong>Select unused</strong> and <strong>Remove selected</strong> to free disk space. Images used by any container, running or stopped, cannot be removed. Compose rebuilds or pulls a removed image on the next deploy.</p>
           <h2>3. Existing deployments</h2><p>Git Deploy does not automatically attach to existing containers. Check the Compose project name, environment files, ports, and persistent paths before deploying from the new clone; otherwise a second project or conflicting services may be created.</p>
           <h2>4. Removing a repository</h2><p>Removal can optionally run Compose down and remove locally built images. This can affect any deployment sharing the Compose project name or image. Volumes are not removed. Back up data before proceeding.</p>
           <h2>Security and operations</h2><p>Set up an authenticator on the deployment host before manual deploys, repository deletion, custom script and file owner changes, consoles, or container stop, kill, restart or pause. Sign in with an authenticator code; while you stay active these actions only ask for confirmation. After a period of inactivity you are signed out and need a new code. Automatic watcher deployments do not prompt.</p><p>This is an administrator-only tool with Docker host access. Protect the token, data directory, credentials and logs; use HTTPS through a secure proxy or an SSH tunnel. Host metrics require a read-only mount of the local Docker host's proc filesystem.</p>

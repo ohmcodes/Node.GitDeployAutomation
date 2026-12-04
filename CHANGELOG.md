@@ -11,6 +11,7 @@
 - `ANTHROPIC_*` variables are removed from Git Deploy's environment at startup and from every child process environment, like `DEPLOY_TOKEN`.
 
 ### Added
+- **Images page** (sidebar → Images): lists every image on the Docker host with its tag, size, age and the containers using it, like Portainer. Filter by All / Unused / In use / Untagged, **Select unused**, then **Remove selected** to free disk space. Removal needs the usual authenticator confirmation, runs `docker image rm` without `--force`, removes tagged rows by tag so other tags survive, and refuses images used by any container (running or stopped). See `lib/image-routes.js`.
 - **`git lfs pull`** in the Git console (and `git-lfs` in the Docker image), so repositories that store assets in Git LFS can download them.
 - **Metrics on/off switch** on the System metrics page (saved per browser); when off, no metrics requests are made.
 - **Git console** (More actions → Git console): run allowlisted git commands in a repository's clone when a pull is stuck, with presets for Status, Merge (`--no-ff`), Rebase, Abort and **Clean & re-pull** (`fetch`, `reset --hard origin/<branch>`, `clean -fd`). Allowed: status, log, diff, fetch, pull, merge, rebase, reset, clean (`-f -d -n`, never `-x`, which would delete `.env`), stash, `cherry-pick --abort`, `revert --abort`. No shell; hooks, editors and pagers are disabled; needs the usual confirmation; output goes to the Activity log. See `lib/safe-git.js`.

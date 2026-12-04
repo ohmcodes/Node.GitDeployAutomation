@@ -44,6 +44,10 @@ class Stub {
         string file = Path.Combine(dir, "containers.json");
         Console.WriteLine(File.Exists(file) ? File.ReadAllText(file) : "[{\\"ID\\":\\"aaaaaaaaaaaa\\",\\"Name\\":\\"app\\",\\"Service\\":\\"web\\",\\"State\\":\\"running\\",\\"Status\\":\\"Up\\"}]");
       }
+      else if (a[0] == "image" && a[1] == "ls") Console.WriteLine("{\\"ID\\":\\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\",\\"Repository\\":\\"appimg\\",\\"Tag\\":\\"latest\\",\\"Size\\":\\"10MB\\",\\"CreatedSince\\":\\"1 day ago\\"}\\n{\\"ID\\":\\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\\",\\"Repository\\":\\"oldimg\\",\\"Tag\\":\\"1\\",\\"Size\\":\\"5MB\\",\\"CreatedSince\\":\\"2 days ago\\"}");
+      else if (a[0] == "image" && a[1] == "rm") File.AppendAllText(Path.Combine(dir, "image-actions"), a[2] + "\\n");
+      else if (a[0] == "ps" && a[1] == "-a" && a[2] == "-q") Console.WriteLine("cccccccccccc");
+      else if (a[0] == "inspect" && a[1] == "--format") Console.WriteLine("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\t/app");
       else if (a[0] == "inspect") Console.WriteLine("[{\\"Name\\":\\"app\\",\\"HostConfig\\":{\\"RestartPolicy\\":{\\"Name\\":\\"always\\"}},\\"Mounts\\":[],\\"NetworkSettings\\":{}}]");
       else if (a[0] == "logs") Console.WriteLine("container output");
       else if (a[0] == "top") Console.WriteLine("PID COMMAND\\n1 app");
@@ -90,6 +94,10 @@ esac
 `, { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'docker'), `#!/bin/sh
 if [ "$1" = compose ] && [ "$2" = ps ] && [ "$3" = -a ]; then if [ -f "$FAKE_DIR/containers.json" ]; then cat "$FAKE_DIR/containers.json"; else echo '[{"ID":"aaaaaaaaaaaa","Name":"app","Service":"web","State":"running","Status":"Up"}]'; fi; exit 0; fi
+if [ "$1" = image ] && [ "$2" = ls ]; then printf '%s\n' '{"ID":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Repository":"appimg","Tag":"latest","Size":"10MB","CreatedSince":"1 day ago"}' '{"ID":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Repository":"oldimg","Tag":"1","Size":"5MB","CreatedSince":"2 days ago"}'; exit 0; fi
+if [ "$1" = image ] && [ "$2" = rm ]; then echo "$3" >> "$FAKE_DIR/image-actions"; exit 0; fi
+if [ "$1" = ps ] && [ "$2" = -a ] && [ "$3" = -q ]; then echo cccccccccccc; exit 0; fi
+if [ "$1" = inspect ] && [ "$2" = --format ]; then printf 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/app\n'; exit 0; fi
 if [ "$1" = inspect ]; then echo '[{"Name":"app","HostConfig":{"RestartPolicy":{"Name":"always"}},"Mounts":[],"NetworkSettings":{}}]'; exit 0; fi
 if [ "$1" = logs ]; then echo 'container output'; exit 0; fi
 if [ "$1" = top ]; then printf 'PID COMMAND\\n1 app\\n'; exit 0; fi
@@ -150,7 +158,7 @@ test('authenticated clone, deployment, persistence, watcher and settings', { tim
   }
   t.after(async () => { await stop(); fs.rmSync(dir, { recursive: true, force: true }); });
   async function request(url, method = 'GET', body, authenticated = true, actionCode = 'auto') {
-    const protectedAction = (method === 'POST' && (/\/(deploy|git)$/.test(url) || /\/containers\/[a-f0-9]+\/(stop|kill|restart|pause)$/i.test(url))) ||
+    const protectedAction = (method === 'POST' && (/\/(deploy|git)$/.test(url) || /\/containers\/[a-f0-9]+\/(stop|kill|restart|pause)$/i.test(url) || url === '/api/images/remove')) ||
       (method === 'DELETE' && /^\/api\/repos\/[0-9a-f-]+$/i.test(url)) ||
       (method === 'PATCH' && body && ['script', 'preScript', 'fileOwner', 'fileOwnerPaths'].some(key => body[key] !== undefined));
     if (protectedAction && authenticated) {
@@ -295,6 +303,16 @@ test('authenticated clone, deployment, persistence, watcher and settings', { tim
   assert.match((await failedAction.json()).error, /action failed/);
   fs.unlinkSync(path.join(dir, 'fail-container'));
   assert.equal((await request(containersUrl)).status, 200);
+  const imageList = await (await request('/api/images')).json();
+  assert.deepEqual(imageList.map(item => [item.ref, item.used, item.containers]), [['appimg:latest', true, ['app']], ['oldimg:1', false, []]]);
+  assert.equal((await request('/api/images', 'GET', undefined, false)).status, 401);
+  assert.equal((await request('/api/images/remove', 'POST', { images: [] })).status, 400);
+  assert.equal((await request('/api/images/remove', 'POST', { images: [{ id: '--force' }] })).status, 400);
+  assert.equal((await request('/api/images/remove', 'POST', { images: [{ id: imageList[1].id, ref: imageList[1].ref }] }, true, '000000')).status, 403);
+  const removal = await (await request('/api/images/remove', 'POST', { images: imageList.map(item => ({ id: item.id, ref: item.ref })) })).json();
+  assert.deepEqual(removal.results.map(item => item.ok), [false, true]);
+  assert.match(removal.results[0].error, /In use by app/);
+  assert.equal(fs.readFileSync(path.join(dir, 'image-actions'), 'utf8').trim(), 'oldimg:1');
   fs.writeFileSync(path.join(dir, 'ports.json'), JSON.stringify([
     { Service: 'web', State: 'running', Publishers: [{ URL: '0.0.0.0', PublishedPort: 8080, Protocol: 'tcp' }, { URL: '::', PublishedPort: 8443, Protocol: 'tcp' }, { URL: '0.0.0.0', PublishedPort: 9000, Protocol: 'udp' }] },
     { Service: 'db', State: 'exited', Publishers: [{ URL: '0.0.0.0', PublishedPort: 5432, Protocol: 'tcp' }] }
