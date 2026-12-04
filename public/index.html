@@ -100,6 +100,7 @@
             <button type="button" class="secondary" id="images-select-unused">Select unused</button>
             <button type="button" class="secondary" id="images-select-none">Clear selection</button>
             <button type="button" class="danger" id="images-remove" disabled>Remove selected</button>
+            <button type="button" class="secondary" id="images-clear-cache" title="docker builder prune -a: deletes unused build cache. Next builds may be slower once.">Clear build cache</button>
           </div>
           <p id="images-summary" class="hint"></p>
           <p id="images-status" class="hint" role="status"></p>
@@ -171,6 +172,8 @@
       <div class="dialog-head"><div><div class="eyebrow">PROJECT SETTINGS</div><h2>Settings</h2><p>Applied on every later deployment, including automatic ones.</p></div><button type="button" class="close" data-close="settings-dialog" aria-label="Close">×</button></div>
       <label class="scroll-toggle"><input id="edit-auto-permissions" type="checkbox"> Automatic permissions</label>
       <p class="hint">Before each deployment, writable folders and volumes are given to the user each service runs as. The activity log shows what was changed or skipped.</p>
+      <label class="scroll-toggle"><input id="edit-prune-images" type="checkbox"> Remove old images after deploy</label>
+      <p class="hint">After a successful deployment, deletes the previous images this project was running once nothing uses them and they have no tag, so disk space is not lost on every update. Other projects' images and tagged images are never touched. Images left by earlier deployments can be removed on the Images page.</p>
       <label for="edit-prescript">Pre-deploy script <span class="muted">(after the pull, before Compose builds)</span></label><textarea id="edit-prescript" rows="3" placeholder="npm ci&#10;node scripts/build-sheets.js"></textarea>
       <p class="hint">Same rules as the custom script. Use it to generate files the image build needs. <code>node</code> and <code>npm ci</code> work here; <code>docker compose exec</code> needs running containers, so it fails on a first deploy.</p>
       <label for="edit-script">Custom script <span class="muted">(after Compose starts)</span></label><textarea id="edit-script" rows="6" placeholder="docker compose exec app npm run migrate&#10;docker compose restart worker"></textarea>

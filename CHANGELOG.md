@@ -11,6 +11,8 @@
 - `ANTHROPIC_*` variables are removed from Git Deploy's environment at startup and from every child process environment, like `DEPLOY_TOKEN`.
 
 ### Added
+- **Clear build cache** button on the Images page (`docker builder prune -a -f`): deletes unused build cache and reports the space reclaimed. Needs the usual confirmation.
+- **Remove old images after deploy** (Settings, per repository, off by default): remembers the images the Compose project was running, and after a successful deploy removes those that are now untagged and unused, so disk space is not lost on every update. Only that project's previous images are considered; nothing is forced. Changing the option needs the usual confirmation. See `lib/image-cleanup.js`.
 - **Images page** (sidebar → Images): lists every image on the Docker host with its tag, size, age and the containers using it, like Portainer. Filter by All / Unused / In use / Untagged, **Select unused**, then **Remove selected** to free disk space. Removal needs the usual authenticator confirmation, runs `docker image rm` without `--force`, removes tagged rows by tag so other tags survive, and refuses images used by any container (running or stopped). See `lib/image-routes.js`.
 - **`git lfs pull`** in the Git console (and `git-lfs` in the Docker image), so repositories that store assets in Git LFS can download them.
 - **Metrics on/off switch** on the System metrics page (saved per browser); when off, no metrics requests are made.

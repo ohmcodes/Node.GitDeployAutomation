@@ -395,7 +395,7 @@ function render() {
     });
     const extra = element('div', 'repo-more-list');
     extra.append(
-      action('Settings', 'secondary', () => { selected = repo; $('#settings-error').textContent = ''; $('#edit-script').value = repo.script; $('#edit-prescript').value = repo.preScript || ''; $('#edit-auto-permissions').checked = repo.autoPermissions !== false; $('#edit-owner').value = repo.fileOwner || ''; $('#edit-owner-paths').value = (repo.fileOwnerPaths || []).join(', '); $('#edit-username').value = ''; $('#edit-token').value = ''; $('#edit-token-fields').hidden = repo.authType !== 'token'; $('#settings-dialog').showModal(); }, busy),
+      action('Settings', 'secondary', () => { selected = repo; $('#settings-error').textContent = ''; $('#edit-script').value = repo.script; $('#edit-prescript').value = repo.preScript || ''; $('#edit-auto-permissions').checked = repo.autoPermissions !== false; $('#edit-prune-images').checked = !!repo.pruneImages; $('#edit-owner').value = repo.fileOwner || ''; $('#edit-owner-paths').value = (repo.fileOwnerPaths || []).join(', '); $('#edit-username').value = ''; $('#edit-token').value = ''; $('#edit-token-fields').hidden = repo.authType !== 'token'; $('#settings-dialog').showModal(); }, busy),
       action('Git console', 'secondary', () => openGitConsole(repo, name), busy || repo.status === 'awaiting-key' || repo.cloneFailed),
       action('.env', 'secondary', () => showEnv(repo, name), busy || repo.status === 'awaiting-key' || repo.cloneFailed),
       action(repo.watching ? 'Pause' : 'Watch', 'secondary', () => change(repo, 'PATCH', { watching: !repo.watching }), busy),
@@ -812,15 +812,16 @@ $('#settings-form').addEventListener('submit', async event => {
     $('#settings-error').textContent = 'Enter both the username and token to rotate credentials.';
     return;
   }
-  const settings = { autoPermissions: $('#edit-auto-permissions').checked, script: $('#edit-script').value, preScript: $('#edit-prescript').value, fileOwner: $('#edit-owner').value.trim(), fileOwnerPaths: ownerPaths($('#edit-owner-paths').value) };
+  const settings = { autoPermissions: $('#edit-auto-permissions').checked, pruneImages: $('#edit-prune-images').checked, script: $('#edit-script').value, preScript: $('#edit-prescript').value, fileOwner: $('#edit-owner').value.trim(), fileOwnerPaths: ownerPaths($('#edit-owner-paths').value) };
   const repo = selected;
   const ownerChanged = settings.fileOwner !== (repo.fileOwner || '') || settings.fileOwnerPaths.join(',') !== (repo.fileOwnerPaths || []).join(',');
   const scriptChanged = settings.script !== (repo.script || '') || settings.preScript !== (repo.preScript || '');
   const autoChanged = settings.autoPermissions !== (repo.autoPermissions !== false);
-  if (ownerChanged || scriptChanged || autoChanged) {
+  const pruneChanged = settings.pruneImages !== !!repo.pruneImages;
+  if (ownerChanged || scriptChanged || autoChanged || pruneChanged) {
     const currentSession = session;
     $('#settings-dialog').close();
-    const what = [scriptChanged && 'the custom scripts', (ownerChanged || autoChanged) && 'permissions'].filter(Boolean).join(' and ');
+    const what = [scriptChanged && 'the custom scripts', (ownerChanged || autoChanged) && 'permissions', pruneChanged && 'old-image cleanup'].filter(Boolean).join(' and ');
     const authCode = await confirmWithAuthenticator(`Change ${what} for ${repo.url}. It applies to every later deployment, including automatic ones.`);
     if (!authCode || session !== currentSession) return;
     settings.authCode = authCode;

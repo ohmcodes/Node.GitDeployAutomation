@@ -95,6 +95,19 @@ export function createImagesScreen({ $, element, action, api, confirmWithAuthent
     }
   }
 
+  async function clearBuildCache() {
+    const session = getSession();
+    const authCode = await confirmWithAuthenticator('Clear the unused Docker build cache. The next builds may be slower once while layers are rebuilt.');
+    if (!authCode || getSession() !== session) return;
+    setStatus('Clearing build cache…');
+    try {
+      const { reclaimed } = await api('/api/images/build-cache', { method: 'POST', body: { authCode } });
+      if (getSession() === session) setStatus(`Build cache cleared. Reclaimed ${reclaimed}.`);
+    } catch (error) {
+      if (getSession() === session) setStatus(error.message, true);
+    }
+  }
+
   function resetImages() {
     request++;
     images = [];
@@ -109,6 +122,7 @@ export function createImagesScreen({ $, element, action, api, confirmWithAuthent
     render();
   }));
   $('#images-refresh').addEventListener('click', () => void refreshImages());
+  $('#images-clear-cache').addEventListener('click', () => void clearBuildCache());
   $('#images-remove').addEventListener('click', () => void removeSelected());
   $('#images-select-unused').addEventListener('click', () => {
     for (const image of visible()) if (!image.used) selected.add(key(image));

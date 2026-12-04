@@ -158,9 +158,9 @@ test('authenticated clone, deployment, persistence, watcher and settings', { tim
   }
   t.after(async () => { await stop(); fs.rmSync(dir, { recursive: true, force: true }); });
   async function request(url, method = 'GET', body, authenticated = true, actionCode = 'auto') {
-    const protectedAction = (method === 'POST' && (/\/(deploy|git)$/.test(url) || /\/containers\/[a-f0-9]+\/(stop|kill|restart|pause)$/i.test(url) || url === '/api/images/remove')) ||
+    const protectedAction = (method === 'POST' && (/\/(deploy|git)$/.test(url) || /\/containers\/[a-f0-9]+\/(stop|kill|restart|pause)$/i.test(url) || url === '/api/images/remove' || url === '/api/images/build-cache')) ||
       (method === 'DELETE' && /^\/api\/repos\/[0-9a-f-]+$/i.test(url)) ||
-      (method === 'PATCH' && body && ['script', 'preScript', 'fileOwner', 'fileOwnerPaths'].some(key => body[key] !== undefined));
+      (method === 'PATCH' && body && ['script', 'preScript', 'fileOwner', 'fileOwnerPaths', 'pruneImages'].some(key => body[key] !== undefined));
     if (protectedAction && authenticated) {
       if (actionCode === 'auto') {
         writeAuth(dataDir, { ...readAuth(dataDir), lastCounter: -1 });
@@ -303,12 +303,17 @@ test('authenticated clone, deployment, persistence, watcher and settings', { tim
   assert.match((await failedAction.json()).error, /action failed/);
   fs.unlinkSync(path.join(dir, 'fail-container'));
   assert.equal((await request(containersUrl)).status, 200);
+  assert.equal((await request(`/api/repos/${id}`, 'PATCH', { pruneImages: 'yes' })).status, 400);
+  assert.equal((await request(`/api/repos/${id}`, 'PATCH', { pruneImages: true }, true, '000000')).status, 403);
+  assert.equal((await (await request(`/api/repos/${id}`, 'PATCH', { pruneImages: true })).json()).pruneImages, true);
   const imageList = await (await request('/api/images')).json();
   assert.deepEqual(imageList.map(item => [item.ref, item.used, item.containers]), [['appimg:latest', true, ['app']], ['oldimg:1', false, []]]);
   assert.equal((await request('/api/images', 'GET', undefined, false)).status, 401);
   assert.equal((await request('/api/images/remove', 'POST', { images: [] })).status, 400);
   assert.equal((await request('/api/images/remove', 'POST', { images: [{ id: '--force' }] })).status, 400);
   assert.equal((await request('/api/images/remove', 'POST', { images: [{ id: imageList[1].id, ref: imageList[1].ref }] }, true, '000000')).status, 403);
+  assert.equal((await request('/api/images/build-cache', 'POST', {}, true, '000000')).status, 403);
+  assert.equal((await request('/api/images/build-cache', 'POST', {})).status, 200);
   const removal = await (await request('/api/images/remove', 'POST', { images: imageList.map(item => ({ id: item.id, ref: item.ref })) })).json();
   assert.deepEqual(removal.results.map(item => item.ok), [false, true]);
   assert.match(removal.results[0].error, /In use by app/);
